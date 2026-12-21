@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# WXT & build outputs
+.wxt/
+.output/
+dist/
+
+# Generated local PDF worker (copied automatically on dev/build by scripts/copy-pdf-worker.mjs)
+public/pdf.worker.min.mjs
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.local
