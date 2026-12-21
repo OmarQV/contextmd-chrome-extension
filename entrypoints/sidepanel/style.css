@@ -1,0 +1,503 @@
+@import "tailwindcss";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/jetbrains-mono";
+@import "katex/dist/katex.min.css";
+
+:root {
+  /* Avengers: Doomsday — Latverian Emerald & Imperial Gold Palette */
+  --doom-bg: #060b09;
+  --doom-surface: #0b1410;
+  --doom-surface-elevated: #101e18;
+  --doom-border: rgba(34, 82, 60, 0.42);
+  --doom-border-gold: rgba(212, 175, 55, 0.34);
+  --doom-emerald: #10b981;
+  --doom-emerald-deep: #0b5d3f;
+  --doom-emerald-soft: #34d399;
+  --doom-gold: #d4af37;
+  --doom-gold-bright: #f5d36c;
+  --doom-gold-deep: #9c7918;
+  --doom-text: #eff3ef;
+  --doom-text-muted: #93a89c;
+  --doom-text-dim: #5d7367;
+
+  --font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--doom-bg);
+    color: var(--doom-text);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: rgba(212, 175, 55, 0.28);
+    color: #fffbeb;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #060b09;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1b3428;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(212, 175, 55, 0.55);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Signature Doomsday Gold metallic gradient button */
+.doom-btn-gold {
+  background: linear-gradient(135deg, #f1cf65 0%, #d4af37 52%, #b08a22 100%);
+  color: #06110c;
+  box-shadow: 0 2px 14px rgba(212, 175, 55, 0.24), inset 0 1px 0 rgba(255, 250, 224, 0.55);
+}
+
+.doom-btn-gold:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f8df85 0%, #e1bc43 52%, #be9629 100%);
+  box-shadow: 0 4px 18px rgba(212, 175, 55, 0.34), inset 0 1px 0 rgba(255, 250, 224, 0.65);
+}
+
+/* Signature Doomsday Emerald subtle surface */
+.doom-btn-emerald {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.16) 0%, rgba(11, 93, 63, 0.22) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  color: #d1fae5;
+}
+
+.doom-btn-emerald:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.24) 0%, rgba(11, 93, 63, 0.32) 100%);
+  border-color: rgba(212, 175, 55, 0.55);
+  color: #ffffff;
+}
+
+/* =========================================================================
+   Doomsday Editorial AI-Chat Markdown Renderer
+   ========================================================================= */
+.ctxmd-prose {
+  font-family: var(--font-body);
+  font-size: 13.85px;
+  line-height: 1.75;
+  color: #e4ece6;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.ctxmd-prose h1 {
+  font-family: var(--font-display);
+  font-size: 1.42rem;
+  font-weight: 700;
+  color: #fafcf9;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+  margin: 0 0 1rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.28);
+}
+
+.ctxmd-prose h2 {
+  font-family: var(--font-display);
+  font-size: 1.14rem;
+  font-weight: 650;
+  color: #f4e3a3;
+  letter-spacing: -0.015em;
+  margin: 1.5rem 0 0.65rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgba(16, 185, 129, 0.18);
+}
+
+.ctxmd-prose h3 {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 620;
+  color: #6ee7b7;
+  margin: 1.2rem 0 0.45rem;
+}
+
+.ctxmd-prose h4 {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #e5c454;
+  margin: 1rem 0 0.35rem;
+}
+
+.ctxmd-prose p {
+  margin: 0.72rem 0;
+}
+
+.ctxmd-prose strong {
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.ctxmd-prose em {
+  color: #c7d9ce;
+}
+
+.ctxmd-prose a {
+  color: #34d399;
+  text-decoration: underline;
+  text-decoration-color: rgba(212, 175, 55, 0.45);
+  text-underline-offset: 3px;
+  transition: color 120ms, text-decoration-color 120ms;
+}
+
+.ctxmd-prose a:hover {
+  color: #f5d36c;
+  text-decoration-color: #f5d36c;
+}
+
+.ctxmd-prose ul,
+.ctxmd-prose ol {
+  margin: 0.65rem 0;
+  padding-left: 1.4rem;
+}
+
+.ctxmd-prose ul {
+  list-style-type: disc;
+}
+
+.ctxmd-prose ul li::marker {
+  color: #d4af37;
+}
+
+.ctxmd-prose ol {
+  list-style-type: decimal;
+}
+
+.ctxmd-prose ol li::marker {
+  color: #34d399;
+  font-weight: 600;
+}
+
+.ctxmd-prose li {
+  margin: 0.3rem 0;
+}
+
+.ctxmd-prose li > input[type="checkbox"] {
+  margin-right: 0.45rem;
+  accent-color: #10b981;
+}
+
+/* Blockquotes & Color-coded Callouts */
+.ctxmd-prose blockquote {
+  margin: 1rem 0;
+  padding: 0.7rem 0.95rem;
+  border-left: 3px solid #d4af37;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.09) 0%, rgba(11, 20, 16, 0.6) 100%);
+  color: #d5e2d9;
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+
+.ctxmd-prose blockquote p:first-child {
+  margin-top: 0;
+}
+.ctxmd-prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.ctxmd-prose blockquote.ctxmd-callout-warning {
+  border-left-color: #eab308;
+  background: linear-gradient(90deg, rgba(234, 179, 8, 0.13) 0%, rgba(20, 18, 9, 0.55) 100%);
+  color: #fef3c7;
+}
+.ctxmd-prose blockquote.ctxmd-callout-warning strong {
+  color: #facc15;
+}
+
+.ctxmd-prose blockquote.ctxmd-callout-danger {
+  border-left-color: #f43f5e;
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.13) 0%, rgba(24, 10, 14, 0.55) 100%);
+  color: #ffe4e6;
+}
+.ctxmd-prose blockquote.ctxmd-callout-danger strong {
+  color: #fb7185;
+}
+
+.ctxmd-prose blockquote.ctxmd-callout-tip {
+  border-left-color: #10b981;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.13) 0%, rgba(8, 22, 17, 0.55) 100%);
+  color: #d1fae5;
+}
+.ctxmd-prose blockquote.ctxmd-callout-tip strong {
+  color: #34d399;
+}
+
+.ctxmd-prose blockquote.ctxmd-callout-important {
+  border-left-color: #d4af37;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.15) 0%, rgba(22, 18, 8, 0.55) 100%);
+  color: #fef9c3;
+}
+.ctxmd-prose blockquote.ctxmd-callout-important strong {
+  color: #f5d36c;
+}
+
+.ctxmd-prose blockquote.ctxmd-callout-info {
+  border-left-color: #10b981;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.1) 0%, rgba(10, 20, 16, 0.55) 100%);
+  color: #d9f3e7;
+}
+.ctxmd-prose blockquote.ctxmd-callout-info strong {
+  color: #6ee7b7;
+}
+
+/* Inline code pill */
+.ctxmd-prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.83em;
+  background: rgba(16, 185, 129, 0.12);
+  color: #a7f3d0;
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+}
+
+/* Syntax-Highlighted Code Card (Doomsday Obsidian + Gold Header) */
+.ctxmd-code-card {
+  margin: 1rem 0;
+  border-radius: 0.7rem;
+  overflow: hidden;
+  border: 1px solid rgba(34, 82, 60, 0.52);
+  background: #040806;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.ctxmd-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.8rem;
+  background: linear-gradient(90deg, #0b1812 0%, #0e1d16 100%);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.18);
+}
+
+.ctxmd-code-lang {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: lowercase;
+  color: #d4af37;
+  letter-spacing: 0.03em;
+}
+
+.ctxmd-copy-code {
+  background: rgba(16, 30, 24, 0.9);
+  color: #c7d9ce;
+  border: 1px solid rgba(34, 82, 60, 0.65);
+  border-radius: 0.4rem;
+  padding: 0.16rem 0.55rem;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms;
+}
+
+.ctxmd-copy-code:hover {
+  background: rgba(212, 175, 55, 0.16);
+  color: #f5d36c;
+  border-color: rgba(212, 175, 55, 0.55);
+}
+
+.ctxmd-copy-code.is-copied {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.ctxmd-prose .ctxmd-code-card pre {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow-x: auto;
+}
+
+.ctxmd-prose .ctxmd-code-card pre code {
+  background: transparent;
+  border: none;
+  color: #e6efe9;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.62;
+}
+
+/* Harmonized Doomsday Emerald + Gold + Jewel Highlight.js Syntax Colors */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-section,
+.hljs-link {
+  color: #f5d36c;
+  font-weight: 500;
+}
+
+.hljs-function .hljs-title,
+.hljs-title.function_,
+.hljs-title.class_,
+.hljs-title {
+  color: #6ee7b7;
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attribute,
+.hljs-meta .hljs-string {
+  color: #34d399;
+}
+
+.hljs-number,
+.hljs-built_in,
+.hljs-type,
+.hljs-params,
+.hljs-class .hljs-title {
+  color: #fbbf24;
+}
+
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attr,
+.hljs-property {
+  color: #7dd3fc;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #5c7568;
+  font-style: italic;
+}
+
+.hljs-deletion {
+  color: #fb7185;
+}
+
+.hljs-meta,
+.hljs-symbol,
+.hljs-bullet {
+  color: #e879f9;
+}
+
+/* Polished GFM Tables (clean horizontal scroll, zero mid-word breaking) */
+.ctxmd-table-wrap {
+  margin: 1rem 0;
+  overflow-x: auto;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(34, 82, 60, 0.5);
+  background: #09130e;
+}
+
+.ctxmd-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.ctxmd-prose th,
+.ctxmd-prose td {
+  border-bottom: 1px solid rgba(34, 82, 60, 0.35);
+  border-right: 1px solid rgba(34, 82, 60, 0.25);
+  padding: 0.52rem 0.78rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.ctxmd-prose th:last-child,
+.ctxmd-prose td:last-child {
+  border-right: none;
+}
+
+.ctxmd-prose tr:last-child td {
+  border-bottom: none;
+}
+
+.ctxmd-prose th {
+  font-family: var(--font-display);
+  background: linear-gradient(180deg, #10241b 0%, #0d1c15 100%);
+  color: #f5d36c;
+  font-weight: 650;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ctxmd-prose tr:nth-child(even) td {
+  background: rgba(16, 30, 24, 0.45);
+}
+
+.ctxmd-prose tbody tr:hover td {
+  background: rgba(212, 175, 55, 0.06);
+}
+
+/* Crisp KaTeX Math Rendering (Inline & Display) */
+.ctxmd-math-inline .katex {
+  font-size: 1.04em;
+  color: #f7fae9;
+}
+
+.ctxmd-math-block {
+  margin: 1.05rem 0;
+  padding: 0.9rem 1.05rem;
+  border-radius: 0.65rem;
+  background: linear-gradient(135deg, rgba(11, 24, 18, 0.95) 0%, rgba(16, 26, 20, 0.9) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.26);
+  box-shadow: inset 0 1px 0 rgba(212, 175, 55, 0.08);
+  overflow-x: auto;
+  text-align: center;
+}
+
+.ctxmd-math-block .katex-display {
+  margin: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15rem 0;
+}
+
+.ctxmd-math-block .katex {
+  font-size: 1.06em;
+  color: #faf7ea;
+  white-space: nowrap;
+}
+
+.ctxmd-prose hr {
+  border: 0;
+  border-top: 1px solid rgba(212, 175, 55, 0.2);
+  margin: 1.35rem 0;
+}
+
+.ctxmd-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(34, 82, 60, 0.5);
+  margin: 0.6rem 0;
+}
