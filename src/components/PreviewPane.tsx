@@ -82,13 +82,13 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
             <WarningCircle weight="duotone" className="mt-0.5 h-5 w-5 shrink-0 text-[#f5d36c]" />
             <div className="space-y-1.5">
               <p className="font-display font-semibold text-[#fef3c7]">
-                PDF restringido por permisos locales / CORS
+                {doc.pdfError === 'parse-error' ? 'No se pudo leer el contenido del PDF' : 'PDF restringido por permisos locales / CORS'}
               </p>
               <p className="leading-relaxed text-[#e8d9a8]">
-                En <strong>chrome://extensions</strong> → <strong>ContextMD</strong> →{' '}
+                {doc.pdfError === 'parse-error' ? 'El archivo puede estar dañado, protegido o tener un formato incompatible. Prueba con una copia local válida.' : <>En <strong>chrome://extensions</strong> → <strong>ContextMD</strong> →{' '}
                 <strong>Detalles</strong>, activa{' '}
                 <em>&ldquo;Permitir acceso a las URL de archivo&rdquo;</em>, o arrastra el PDF
-                aquí para procesarlo 100% en local:
+                aquí para procesarlo 100% en local:</>}
               </p>
             </div>
           </div>
