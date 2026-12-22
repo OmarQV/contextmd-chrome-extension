@@ -192,7 +192,7 @@ class VisualBlockPicker {
 
     shadow.querySelector('[data-action="done"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.pushExtraction();
+      this.pushExtraction(true);
       this.stop(false);
     });
     shadow.querySelector('[data-action="clear"]')?.addEventListener('click', (e) => {
@@ -305,10 +305,10 @@ class VisualBlockPicker {
         : `${this.selected.length} ${this.selected.length === 1 ? 'bloque' : 'bloques'} seleccionados`;
   }
 
-  private pushExtraction() {
+  private pushExtraction(finished = false) {
     if (!this.currentOptions) return;
     if (this.selected.length === 0) {
-      this.emit({ type: 'CTXMD_PICKER_UPDATED', count: 0 });
+      this.emit({ type: 'CTXMD_PICKER_UPDATED', count: 0, finished });
       return;
     }
     const doc = extractSelectedElements(
@@ -317,7 +317,7 @@ class VisualBlockPicker {
       window.location.href,
       this.currentOptions
     );
-    this.emit({ type: 'CTXMD_PICKER_UPDATED', count: this.selected.length, document: doc });
+    this.emit({ type: 'CTXMD_PICKER_UPDATED', count: this.selected.length, document: doc, finished });
   }
 }
 
