@@ -122,83 +122,86 @@ export async function extractPdfFromBuffer(
     useWorkerFetch: false,
   });
 
-  const pdf = await loadingTask.promise;
-  let metaTitle = '';
-  let metaAuthor = '';
   try {
-    const meta = await pdf.getMetadata();
-    const info = meta.info as Record<string, unknown> | undefined;
-    if (typeof info?.Title === 'string' && info.Title.trim()) metaTitle = info.Title.trim();
-    if (typeof info?.Author === 'string' && info.Author.trim()) metaAuthor = info.Author.trim();
-  } catch {
-    // Metadata optional
-  }
+    const pdf = await loadingTask.promise;
+    let metaTitle = '';
+    let metaAuthor = '';
+    try {
+      const meta = await pdf.getMetadata();
+      const info = meta.info as Record<string, unknown> | undefined;
+      if (typeof info?.Title === 'string' && info.Title.trim()) metaTitle = info.Title.trim();
+      if (typeof info?.Author === 'string' && info.Author.trim()) metaAuthor = info.Author.trim();
+    } catch {
+      // Metadata optional
+    }
 
-  const pageSections: string[] = [];
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-    const page = await pdf.getPage(pageNum);
-    const content = await page.getTextContent();
-    const items: TextItemLike[] = [];
-    for (const rawItem of content.items) {
-      if ('str' in rawItem && typeof rawItem.str === 'string' && Array.isArray(rawItem.transform)) {
-        items.push({ str: rawItem.str, transform: rawItem.transform });
+    const pageSections: string[] = [];
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+      const page = await pdf.getPage(pageNum);
+      const content = await page.getTextContent();
+      const items: TextItemLike[] = [];
+      for (const rawItem of content.items) {
+        if ('str' in rawItem && typeof rawItem.str === 'string' && Array.isArray(rawItem.transform)) {
+          items.push({ str: rawItem.str, transform: rawItem.transform, hasEOL: rawItem.hasEOL });
+        }
       }
+      const pageMd = reconstructPageMarkdown(items);
+      pageSections.push(`## Página ${pageNum}\n\n${pageMd || '[Página sin texto extraíble; puede requerir OCR.]'}`);
+      page.cleanup();
     }
-    const pageMd = reconstructPageMarkdown(items);
-    if (pageMd) {
-      pageSections.push(`## Página ${pageNum}\n\n${pageMd}`);
+
+    const title = metaTitle || fallbackTitle || 'Documento PDF';
+    let siteName = 'PDF Local';
+    try {
+      const parsed = new URL(sourceUrl);
+      if (parsed.hostname) siteName = parsed.hostname;
+    } catch {
+      // Keep default
     }
-  }
 
-  const title = metaTitle || fallbackTitle || 'Documento PDF';
-  let siteName = 'PDF Local';
-  try {
-    const parsed = new URL(sourceUrl);
-    if (parsed.hostname) siteName = parsed.hostname;
-  } catch {
-    // Keep default
-  }
-
-  const capturedAt = new Date().toISOString();
-  const frontmatter = options.includeFrontmatter
-    ? buildYamlFrontmatter({
-        title,
-        url: sourceUrl,
-        siteName,
-        author: metaAuthor,
-        capturedAt,
-        modeUsed: options.mode,
-        adapterName: 'PDF (pdfjs-dist local)',
-        academic: {
-          extraFrontmatter: {
-            pages: String(pdf.numPages),
+    const capturedAt = new Date().toISOString();
+    const frontmatter = options.includeFrontmatter
+      ? buildYamlFrontmatter({
+          title,
+          url: sourceUrl,
+          siteName,
+          author: metaAuthor,
+          capturedAt,
+          modeUsed: options.mode,
+          adapterName: 'PDF (pdfjs-dist local)',
+          academic: {
+            extraFrontmatter: {
+              pages: String(pdf.numPages),
+            },
           },
-        },
-        includeAcademic: true,
-      })
-    : '';
+          includeAcademic: true,
+        })
+      : '';
 
-  const body = pageSections.join('\n\n---\n\n');
-  const markdown = `${frontmatter}# ${title}\n\n${body}\n`;
-  const { wordCount, estimatedTokens } = countWordsAndTokens(markdown);
+    const body = pageSections.join('\n\n---\n\n');
+    const markdown = `${frontmatter}# ${title}\n\n${body}\n`;
+    const { wordCount, estimatedTokens } = countWordsAndTokens(markdown);
 
-  return {
-    title,
-    url: sourceUrl,
-    author: metaAuthor,
-    published: '',
-    siteName,
-    capturedAt,
-    markdown,
-    wordCount,
-    estimatedTokens,
-    imageUrls: [],
-    modeUsed: options.mode,
-    adapterId: 'academic-pdf',
-    adapterName: 'Académico / PDF',
-    isPdf: true,
-    pdfError: null,
-  };
+    return {
+      title,
+      url: sourceUrl,
+      author: metaAuthor,
+      published: '',
+      siteName,
+      capturedAt,
+      markdown,
+      wordCount,
+      estimatedTokens,
+      imageUrls: [],
+      modeUsed: options.mode,
+      adapterId: 'academic-pdf',
+      adapterName: 'Académico / PDF',
+      isPdf: true,
+      pdfError: null,
+    };
+  } finally {
+    await loadingTask.destroy();
+  }
 }
 
 export async function extractPdfFromUrl(
