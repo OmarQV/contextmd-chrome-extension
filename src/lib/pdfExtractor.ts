@@ -41,6 +41,7 @@ function reconstructPageMarkdown(items: TextItemLike[]): string {
     y: number;
     maxFont: number;
     text: string;
+    ended: boolean;
   }
 
   const lines: Line[] = [];
@@ -51,7 +52,7 @@ function reconstructPageMarkdown(items: TextItemLike[]): string {
     const fontSize = Math.abs(item.transform?.[0] || item.transform?.[3] || bodyFontSize);
 
     const lastLine = lines[lines.length - 1];
-    if (lastLine && Math.abs(lastLine.y - y) <= 3) {
+    if (lastLine && !lastLine.ended && Math.abs(lastLine.y - y) <= 3) {
       const needsSpace =
         lastLine.text.length > 0 &&
         !lastLine.text.endsWith(' ') &&
@@ -59,8 +60,9 @@ function reconstructPageMarkdown(items: TextItemLike[]): string {
         !text.startsWith(' ');
       lastLine.text += (needsSpace ? ' ' : '') + text;
       lastLine.maxFont = Math.max(lastLine.maxFont, fontSize);
+      lastLine.ended = Boolean(item.hasEOL);
     } else {
-      lines.push({ y, maxFont: fontSize, text: text.trimStart() });
+      lines.push({ y, maxFont: fontSize, text: text.trimStart(), ended: Boolean(item.hasEOL) });
     }
   }
 
@@ -70,10 +72,9 @@ function reconstructPageMarkdown(items: TextItemLike[]): string {
 
   const flushBuffer = () => {
     if (buffer.length === 0) return;
-    // Rejoin hyphenated line breaks cleanly
+    // Preserve visible hyphens; do not silently change compound words or minus signs.
     const joined = buffer
       .join(' ')
-      .replace(/-\s+/g, '')
       .replace(/\s+/g, ' ')
       .trim();
     if (joined) paragraphs.push(joined);
