@@ -50,15 +50,17 @@ export async function loadBasket(): Promise<BasketItem[]> {
       if (Array.isArray(res[BASKET_KEY])) {
         return res[BASKET_KEY] as BasketItem[];
       }
+      if (res[BASKET_KEY] !== undefined) throw new Error('Formato de sesión inválido');
     } else if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(BASKET_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed;
+        throw new Error('Formato de sesión inválido');
       }
     }
-  } catch {
-    // Fallback to empty basket
+  } catch (error) {
+    throw new Error('No se pudo leer la sesión guardada', { cause: error });
   }
   return [];
 }
