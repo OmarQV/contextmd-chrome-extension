@@ -34,14 +34,12 @@ export async function loadOptions(): Promise<ExtractionOptions> {
 }
 
 export async function saveOptions(options: ExtractionOptions): Promise<void> {
-  try {
-    if (hasExtensionStorage()) {
-      await browser.storage.local.set({ [OPTIONS_KEY]: options });
-    } else if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
-    }
-  } catch {
-    // Ignore quota errors
+  if (hasExtensionStorage()) {
+    await browser.storage.local.set({ [OPTIONS_KEY]: options });
+  } else if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
+  } else {
+    throw new Error('Almacenamiento local no disponible');
   }
 }
 
@@ -66,13 +64,11 @@ export async function loadBasket(): Promise<BasketItem[]> {
 }
 
 export async function saveBasket(items: BasketItem[]): Promise<void> {
-  try {
-    if (hasExtensionStorage()) {
-      await browser.storage.local.set({ [BASKET_KEY]: items });
-    } else if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(BASKET_KEY, JSON.stringify(items));
-    }
-  } catch {
-    // Ignore storage failures
+  if (hasExtensionStorage()) {
+    await browser.storage.local.set({ [BASKET_KEY]: items });
+  } else if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(BASKET_KEY, JSON.stringify(items));
+  } else {
+    throw new Error('Almacenamiento local no disponible');
   }
 }
