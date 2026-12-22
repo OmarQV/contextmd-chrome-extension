@@ -3,34 +3,26 @@ import { browser } from 'wxt/browser';
 import type { BasketItem, ExtractionOptions, MarkdownChunk } from '../types/extraction';
 import { buildSmartBaseName, splitMarkdownSafely, type SmartFilenameMeta } from './chunker';
 
-function triggerDownload(blob: Blob, filename: string): Promise<void> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(blob);
+async function triggerDownload(blob: Blob, filename: string): Promise<void> {
+  const url = URL.createObjectURL(blob);
+  try {
     if (typeof browser !== 'undefined' && browser.downloads?.download) {
-      browser.downloads
-        .download({
-          url,
-          filename,
-          saveAs: false,
-        })
-        .catch(() => {
-          // ignore download cancellation
-        })
-        .finally(() => {
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-          resolve();
-        });
+      const id = await browser.downloads.download({ url, filename, saveAs: false });
+      if (typeof id !== 'number') throw new Error('Chrome no inició la descarga');
     } else {
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      resolve();
+      try {
+        a.click();
+      } finally {
+        a.remove();
+      }
     }
-  });
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
 }
 
 function guessImageExt(url: string, contentType: string | null): string {
