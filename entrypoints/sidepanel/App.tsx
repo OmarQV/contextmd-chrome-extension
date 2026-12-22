@@ -14,7 +14,6 @@ import {
 } from '../../src/lib/chunker';
 import { exportMarkdownDocument, formatForAiClipboard } from '../../src/lib/exporter';
 import { countWordsAndTokens } from '../../src/lib/markdownConverter';
-import { extractPdfFromBuffer, extractPdfFromUrl } from '../../src/lib/pdfExtractor';
 import { loadBasket, loadOptions, saveBasket, saveOptions } from '../../src/lib/storage';
 import {
   DEFAULT_OPTIONS,
@@ -25,6 +24,12 @@ import {
   type ExtractionOptions,
   type PickerEventMessage,
 } from '../../src/types/extraction';
+
+// PDF.js is heavyweight; load it only when a PDF is actually selected.
+const extractPdfFromUrl: typeof import('../../src/lib/pdfExtractor').extractPdfFromUrl =
+  async (...args) => (await import('../../src/lib/pdfExtractor')).extractPdfFromUrl(...args);
+const extractPdfFromBuffer: typeof import('../../src/lib/pdfExtractor').extractPdfFromBuffer =
+  async (...args) => (await import('../../src/lib/pdfExtractor')).extractPdfFromBuffer(...args);
 
 type ActiveTab = 'preview' | 'raw' | 'basket';
 
