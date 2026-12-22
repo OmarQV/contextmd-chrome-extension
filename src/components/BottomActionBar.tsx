@@ -10,6 +10,7 @@ import type { ImagePolicy } from '../types/extraction';
 
 interface BottomActionBarProps {
   hasContent: boolean;
+  basketDisabled: boolean;
   smartFilename: string;
   wrapXmlForAi: boolean;
   copied: boolean;
@@ -24,6 +25,7 @@ interface BottomActionBarProps {
 
 export const BottomActionBar: React.FC<BottomActionBarProps> = ({
   hasContent,
+  basketDisabled,
   smartFilename,
   wrapXmlForAi,
   copied,
@@ -94,7 +96,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
 
         <button
           type="button"
-          disabled={!hasContent}
+          disabled={!hasContent || basketDisabled}
           onClick={onAddToBasket}
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[12px] font-medium transition disabled:opacity-40 ${
             addedToBasket
