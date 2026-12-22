@@ -87,7 +87,7 @@ export type ContentMessage =
   | { type: 'CTXMD_EXTRACT_SELECTED'; options: ExtractionOptions };
 
 export type PickerEventMessage =
-  | { type: 'CTXMD_PICKER_UPDATED'; count: number; document?: ExtractedDocument }
+  | { type: 'CTXMD_PICKER_UPDATED'; count: number; document?: ExtractedDocument; finished?: boolean }
   | { type: 'CTXMD_PICKER_CANCELLED' };
 
 export const DEFAULT_OPTIONS: ExtractionOptions = {
