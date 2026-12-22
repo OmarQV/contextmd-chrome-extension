@@ -57,7 +57,7 @@ export async function exportMarkdownDocument(params: {
   imageUrls: string[];
   options: ExtractionOptions;
   asIndividualFiles?: boolean;
-}): Promise<{ exportedFiles: number; zipUsed: boolean; downloadedImages: number }> {
+}): Promise<{ exportedFiles: number; zipUsed: boolean; downloadedImages: number; failedImages: number }> {
   const baseName = buildSmartBaseName(params.meta);
   const chunks: MarkdownChunk[] = splitMarkdownSafely(
     params.markdown,
@@ -71,14 +71,19 @@ export async function exportMarkdownDocument(params: {
     const zip = new JSZip();
     const assetsFolder = zip.folder('assets');
     let downloadedImages = 0;
+    let failedImages = 0;
     const urlToLocal = new Map<string, string>();
 
-    for (let i = 0; i < params.imageUrls.length; i++) {
-      const imgUrl = params.imageUrls[i];
+    const uniqueImageUrls = [...new Set(params.imageUrls.filter(Boolean))];
+    for (let i = 0; i < uniqueImageUrls.length; i++) {
+      const imgUrl = uniqueImageUrls[i];
       if (!imgUrl) continue;
       try {
-        const res = await fetch(imgUrl);
-        if (!res.ok) continue;
+        const res = await fetch(imgUrl, { credentials: 'omit', signal: AbortSignal.timeout(15000) });
+        if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) {
+          failedImages++;
+          continue;
+        }
         const blob = await res.blob();
         const ext = guessImageExt(imgUrl, res.headers.get('content-type'));
         const localName = `img-${String(i + 1).padStart(2, '0')}.${ext}`;
@@ -86,7 +91,8 @@ export async function exportMarkdownDocument(params: {
         urlToLocal.set(imgUrl, `./assets/${localName}`);
         downloadedImages++;
       } catch {
-        // Keep remote URL if CORS blocks binary image fetch
+        // Keep remote URL if CORS blocks binary image fetch.
+        failedImages++;
       }
     }
 
@@ -100,7 +106,7 @@ export async function exportMarkdownDocument(params: {
 
     const zipBlob = await zip.generateAsync({ type: 'blob' });
     await triggerDownload(zipBlob, `${baseName}_offline.zip`);
-    return { exportedFiles: chunks.length, zipUsed: true, downloadedImages };
+    return { exportedFiles: chunks.length, zipUsed: true, downloadedImages, failedImages };
   }
 
   // Single .md file
@@ -108,7 +114,7 @@ export async function exportMarkdownDocument(params: {
   if (chunks.length === 1 && firstChunk) {
     const blob = new Blob([firstChunk.content], { type: 'text/markdown;charset=utf-8' });
     await triggerDownload(blob, firstChunk.filename);
-    return { exportedFiles: 1, zipUsed: false, downloadedImages: 0 };
+    return { exportedFiles: 1, zipUsed: false, downloadedImages: 0, failedImages: 0 };
   }
 
   // Multiple chunks -> individual numbered files or bundled .zip
@@ -117,7 +123,7 @@ export async function exportMarkdownDocument(params: {
       const blob = new Blob([chunk.content], { type: 'text/markdown;charset=utf-8' });
       await triggerDownload(blob, chunk.filename);
     }
-    return { exportedFiles: chunks.length, zipUsed: false, downloadedImages: 0 };
+    return { exportedFiles: chunks.length, zipUsed: false, downloadedImages: 0, failedImages: 0 };
   }
 
   const { default: JSZip } = await import('jszip');
@@ -127,7 +133,7 @@ export async function exportMarkdownDocument(params: {
   }
   const zipBlob = await zip.generateAsync({ type: 'blob' });
   await triggerDownload(zipBlob, `${baseName}_${chunks.length}-partes.zip`);
-  return { exportedFiles: chunks.length, zipUsed: true, downloadedImages: 0 };
+  return { exportedFiles: chunks.length, zipUsed: true, downloadedImages: 0, failedImages: 0 };
 }
 
 export function buildContextPackMarkdown(items: BasketItem[]): string {
