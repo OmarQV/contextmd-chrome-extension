@@ -204,17 +204,23 @@ export async function extractPdfFromBuffer(
   }
 }
 
+function getPdfSiteName(url: string): string {
+  try { return new URL(url).hostname || 'PDF'; } catch { return 'PDF'; }
+}
+
 export async function extractPdfFromUrl(
   url: string,
   fallbackTitle: string,
   options: ExtractionOptions
 ): Promise<ExtractedDocument> {
+  let error: ExtractedDocument['pdfError'] = 'cors-or-file-access';
   try {
-    const response = await fetch(url, { credentials: 'include' });
+    const response = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(30000) });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
     const buffer = await response.arrayBuffer();
+    error = 'parse-error';
     return await extractPdfFromBuffer(buffer, url, fallbackTitle, options);
   } catch {
     const capturedAt = new Date().toISOString();
@@ -223,7 +229,7 @@ export async function extractPdfFromUrl(
       url,
       author: '',
       published: '',
-      siteName: url.startsWith('file://') ? 'Archivo Local' : new URL(url).hostname,
+      siteName: url.startsWith('file://') ? 'Archivo Local' : getPdfSiteName(url),
       capturedAt,
       markdown: '',
       wordCount: 0,
@@ -233,7 +239,7 @@ export async function extractPdfFromUrl(
       adapterId: 'academic-pdf',
       adapterName: 'Académico / PDF',
       isPdf: true,
-      pdfError: 'cors-or-file-access',
+      pdfError: error,
     };
   }
 }
