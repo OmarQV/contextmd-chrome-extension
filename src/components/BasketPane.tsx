@@ -13,6 +13,8 @@ import type { BasketItem } from '../types/extraction';
 
 interface BasketPaneProps {
   items: BasketItem[];
+  saving: boolean;
+  onNotice: (message: string) => void;
   onMove: (index: number, direction: -1 | 1) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
@@ -20,6 +22,8 @@ interface BasketPaneProps {
 
 export const BasketPane: React.FC<BasketPaneProps> = ({
   items,
+  saving,
+  onNotice,
   onMove,
   onRemove,
   onClear,
@@ -31,9 +35,13 @@ export const BasketPane: React.FC<BasketPaneProps> = ({
 
   const handleCopyPack = async () => {
     const md = buildContextPackMarkdown(items);
-    await navigator.clipboard.writeText(md);
-    setCopiedPack(true);
-    setTimeout(() => setCopiedPack(false), 1800);
+    try {
+      await navigator.clipboard.writeText(md);
+      setCopiedPack(true);
+      setTimeout(() => setCopiedPack(false), 1800);
+    } catch {
+      onNotice('No se pudo copiar la sesión. Prueba a descargar el Pack.');
+    }
   };
 
   if (items.length === 0) {
@@ -68,6 +76,7 @@ export const BasketPane: React.FC<BasketPaneProps> = ({
 
         <button
           type="button"
+          disabled={saving}
           onClick={onClear}
           className="rounded-lg px-2 py-1 text-[11px] font-medium text-rose-400 transition hover:bg-rose-500/15"
         >
@@ -102,7 +111,7 @@ export const BasketPane: React.FC<BasketPaneProps> = ({
             <div className="flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
-                disabled={idx === 0}
+                disabled={saving || idx === 0}
                 onClick={() => onMove(idx, -1)}
                 title="Subir"
                 className="rounded-md p-1 text-[#8ba396] hover:bg-emerald-950 hover:text-white disabled:opacity-30"
@@ -111,7 +120,7 @@ export const BasketPane: React.FC<BasketPaneProps> = ({
               </button>
               <button
                 type="button"
-                disabled={idx === items.length - 1}
+                disabled={saving || idx === items.length - 1}
                 onClick={() => onMove(idx, 1)}
                 title="Bajar"
                 className="rounded-md p-1 text-[#8ba396] hover:bg-emerald-950 hover:text-white disabled:opacity-30"
@@ -120,6 +129,7 @@ export const BasketPane: React.FC<BasketPaneProps> = ({
               </button>
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => onRemove(item.id)}
                 title="Quitar"
                 className="rounded-md p-1 text-[#8ba396] hover:bg-rose-500/15 hover:text-rose-400"
@@ -152,7 +162,14 @@ export const BasketPane: React.FC<BasketPaneProps> = ({
 
         <button
           type="button"
-          onClick={() => exportContextBasket(items)}
+          onClick={async () => {
+            try {
+              await exportContextBasket(items);
+              onNotice('Descarga del Pack iniciada en Chrome.');
+            } catch {
+              onNotice('No se pudo iniciar la descarga del Pack.');
+            }
+          }}
           className="doom-btn-gold inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition"
         >
           <DownloadSimple weight="duotone" className="h-4 w-4" />
