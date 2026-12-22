@@ -56,7 +56,7 @@ export function formatForAiClipboard(
   wrapXml: boolean
 ): string {
   if (!wrapXml) return markdown;
-  const safeUrl = sourceUrl.replace(/"/g, '&quot;');
+  const safeUrl = sourceUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return `<context_document source="${safeUrl}">\n${markdown.trim()}\n</context_document>\n`;
 }
 
