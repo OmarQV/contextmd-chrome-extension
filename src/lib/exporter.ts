@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import { browser } from 'wxt/browser';
 import type { BasketItem, ExtractionOptions, MarkdownChunk } from '../types/extraction';
 import { buildSmartBaseName, splitMarkdownSafely, type SmartFilenameMeta } from './chunker';
@@ -68,6 +67,7 @@ export async function exportMarkdownDocument(params: {
 
   // Offline ZIP mode: download images into /assets and rewrite URLs to relative paths
   if (params.options.imagePolicy === 'zip-offline') {
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     const assetsFolder = zip.folder('assets');
     let downloadedImages = 0;
@@ -120,6 +120,7 @@ export async function exportMarkdownDocument(params: {
     return { exportedFiles: chunks.length, zipUsed: false, downloadedImages: 0 };
   }
 
+  const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
   for (const chunk of chunks) {
     zip.file(chunk.filename, chunk.content);
