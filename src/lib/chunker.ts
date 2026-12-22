@@ -148,61 +148,61 @@ export function splitMarkdownSafely(
     ];
   }
 
+  // A target, not a hard limit: preserving a large structural block takes priority.
+  // Reserve room for the continuity comment on later files.
+  const safeTitle = title.replace(/--/g, '—').replace(/[\r\n]+/g, ' ').slice(0, 120);
+  const headerReserve = 45 + safeTitle.length;
   const maxChars = maxTokensPerFile * 4;
-  const lines = markdown.split('\n');
   const rawChunks: string[] = [];
+  const normalized = markdown.replace(/\r\n?/g, '\n');
+  const frontmatter = normalized.match(/^---[ \t]*\n[\s\S]*?^---[ \t]*(?:\n|$)/m);
+  const yaml = frontmatter?.index === 0 ? frontmatter[0] : '';
+  const parser = new Marked({ gfm: true });
+  // Treat LaTeX display math as a single block even if it spans blank lines.
+  parser.use({ extensions: [{
+    name: 'ctxmdDisplayMath',
+    level: 'block',
+    start(src) { return src.search(/^ {0,3}\$\$[ \t]*$/m); },
+    tokenizer(src) {
+      const match = src.match(/^ {0,3}\$\$[ \t]*\n[\s\S]*?^ {0,3}\$\$[ \t]*(?:\n|$)/m);
+      if (match?.index === 0) return { type: 'ctxmdDisplayMath', raw: match[0] };
+      return undefined;
+    },
+  }] });
 
-  let buffer: string[] = [];
-  let charCount = 0;
-  let inCodeFence = false;
-  let fenceChar = '';
+  // Marked handles GFM tables, nested fences, blockquotes, lists and indented code.
+  const tokens = parser.lexer(normalized.slice(yaml.length));
+  const blocks = [
+    ...(yaml ? [{ raw: yaml, type: 'yaml' }] : []),
+    ...tokens,
+  ];
+  // Never omit text if a future parser version normalizes anything besides line endings.
+  if (blocks.map((block) => block.raw).join('') !== normalized) {
+    return [{ filename: `${baseName}.md`, part: 1, totalParts: 1, content: markdown, estimatedTokens: totalTokens }];
+  }
+  let sourceOffset = 0;
+  const units = blocks.map((block) => {
+    const start = sourceOffset;
+    for (let i = 0; i < block.raw.length; i++) {
+      sourceOffset += markdown[sourceOffset] === '\r' && markdown[sourceOffset + 1] === '\n' ? 2 : 1;
+    }
+    return { text: markdown.slice(start, sourceOffset), heading: block.type === 'heading' };
+  });
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? '';
-    const trimmed = line.trim();
-
-    // Track fenced code blocks (``` or ~~~~), keeping closing fence attached to its block
-    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
-    const isOpeningFence = Boolean(fenceMatch?.[1] && !inCodeFence);
-    const isClosingFence = Boolean(
-      fenceMatch?.[1] && inCodeFence && trimmed.startsWith(fenceChar.repeat(3))
+  let buffer = '';
+  for (const unit of units) {
+    const budget = Math.max(1, maxChars - (rawChunks.length ? headerReserve : 0));
+    const shouldSplit = buffer.trim() && unit.text.trim() && (
+      buffer.length + unit.text.length > budget ||
+      (unit.heading && buffer.length >= budget * 0.8)
     );
-
-    const isHeading = /^#{1,3}\s/.test(trimmed);
-    const isTableLine = trimmed.startsWith('|') && trimmed.includes('|');
-    const prevTrimmed = i > 0 ? (lines[i - 1] ?? '').trim() : '';
-    const prevWasTable = prevTrimmed.startsWith('|') && prevTrimmed.includes('|');
-
-    const safeToSplit =
-      !inCodeFence && !isClosingFence && !isTableLine && !(prevWasTable && trimmed !== '');
-
-    if (
-      buffer.length > 0 &&
-      safeToSplit &&
-      ((charCount >= maxChars * 0.8 && isHeading) || charCount >= maxChars)
-    ) {
-      const piece = buffer.join('\n').trim();
-      if (piece) rawChunks.push(piece);
-      buffer = [];
-      charCount = 0;
+    if (shouldSplit) {
+      rawChunks.push(buffer);
+      buffer = '';
     }
-
-    buffer.push(line);
-    charCount += line.length + 1;
-
-    if (isOpeningFence && fenceMatch?.[1]) {
-      inCodeFence = true;
-      fenceChar = fenceMatch[1][0] ?? '`';
-    } else if (isClosingFence) {
-      inCodeFence = false;
-      fenceChar = '';
-    }
+    buffer += unit.text;
   }
-
-  if (buffer.length > 0) {
-    const lastPiece = buffer.join('\n').trim();
-    if (lastPiece) rawChunks.push(lastPiece);
-  }
+  if (buffer) rawChunks.push(buffer);
 
   const totalParts = rawChunks.length;
   if (totalParts === 1) {
@@ -212,7 +212,7 @@ export function splitMarkdownSafely(
         filename: `${baseName}.md`,
         part: 1,
         totalParts: 1,
-        content: only + '\n',
+        content: only,
         estimatedTokens: Math.ceil(only.length / 4),
       },
     ];
@@ -220,8 +220,8 @@ export function splitMarkdownSafely(
 
   return rawChunks.map((body, idx) => {
     const part = idx + 1;
-    const continuityHeader = `<!-- ContextMD Parte ${part}/${totalParts} | ${title} -->\n\n`;
-    const content = (idx === 0 ? body : `${continuityHeader}${body}`) + '\n';
+    const continuityHeader = `<!-- ContextMD Parte ${part}/${totalParts} | ${safeTitle} -->\n\n`;
+    const content = idx === 0 ? body : `${continuityHeader}${body}`;
     return {
       filename: `${baseName}_p${part}-de-${totalParts}.md`,
       part,
