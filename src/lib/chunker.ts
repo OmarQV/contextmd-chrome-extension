@@ -1,3 +1,4 @@
+import { Marked } from 'marked';
 import type { ExtractionMode, MarkdownChunk } from '../types/extraction';
 
 export interface SmartFilenameMeta {
@@ -119,8 +120,8 @@ export function buildSmartFilename(meta: SmartFilenameMeta, ext = 'md'): string 
  * Safely splits a Markdown document into 1..N chunks by estimated token budget.
  * Guarantees:
  * - Never splits inside fenced code blocks (``` or ~~~~)
- * - Never splits inside GFM tables (| ... |)
- * - Prioritizes splitting right before ## or ### headings once at >= 80% budget
+ * - Never splits inside parsed GFM tables, lists, blockquotes, YAML or display math
+ * - Targets estimated token budget; oversized structural blocks stay intact
  * - Adds continuity header and descriptive numbered filenames when > 1 part
  */
 export function splitMarkdownSafely(
