@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { splitMarkdownSafely } from '../src/lib/chunker';
+import { exportContextBasket, exportMarkdownDocument, formatForAiClipboard } from '../src/lib/exporter';
+import { loadBasket, saveBasket } from '../src/lib/storage';
+import { DEFAULT_OPTIONS, type BasketItem } from '../src/types/extraction';
+
+const mocked = vi.hoisted(() => ({
+  get: vi.fn(), set: vi.fn(), download: vi.fn(),
+}));
+vi.mock('wxt/browser', () => ({
+  browser: { storage: { local: { get: mocked.get, set: mocked.set } }, downloads: { download: mocked.download } },
+}));
 
 function restored(chunks: ReturnType<typeof splitMarkdownSafely>): string {
   return chunks.map((chunk, i) => i === 0 ? chunk.content
@@ -35,5 +45,60 @@ describe('Safe Markdown partitioning', () => {
     expect(chunks[0]?.content.startsWith(yaml)).toBe(true);
     expect(restored(chunks)).toBe(md);
     expect(chunks.slice(1).every(c => !c.content.includes('Title -->'))).toBe(true);
+  });
+});
+
+describe('Reliability of storage and exports', () => {
+  const item: BasketItem = {
+    id: 'test', title: 'Title', url: 'https://example.test', siteName: 'example.test',
+    capturedAt: '2026-12-22T00:00:00Z', markdown: 'Content', wordCount: 1, estimatedTokens: 2, modeUsed: 'smart',
+  };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocked.download.mockResolvedValue(31);
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: vi.fn(() => 'blob:contextmd'), revokeObjectURL: vi.fn() }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reports storage quota failures instead of pretending data was saved', async () => {
+    mocked.set.mockRejectedValue(new Error('QUOTA_BYTES'));
+    await expect(saveBasket([item])).rejects.toThrow('QUOTA_BYTES');
+    expect(mocked.set).toHaveBeenCalledWith({ ctxmd_basket_v1: [item] });
+  });
+  it('reports failed session reads instead of returning an empty session', async () => {
+    mocked.get.mockRejectedValue(new Error('permission denied'));
+    await expect(loadBasket()).rejects.toThrow('No se pudo leer');
+  });
+  it('round-trips a saved session', async () => {
+    mocked.set.mockResolvedValue(undefined);
+    mocked.get.mockResolvedValue({ ctxmd_basket_v1: [item] });
+    await saveBasket([item]);
+    await expect(loadBasket()).resolves.toEqual([item]);
+  });
+  it('reports rejected download requests for Markdown and session packs', async () => {
+    mocked.download.mockRejectedValue(new Error('download denied'));
+    await expect(exportMarkdownDocument({
+      markdown: item.markdown, meta: { title: item.title }, imageUrls: [], options: DEFAULT_OPTIONS,
+    })).rejects.toThrow('download denied');
+    await expect(exportContextBasket([item])).rejects.toThrow('download denied');
+  });
+  it('reports partial offline export and deduplicates failed images', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false });
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await exportMarkdownDocument({
+      markdown: '![Img](https://example.test/image.png)',
+      meta: { title: 'Image' },
+      imageUrls: ['https://example.test/image.png', 'https://example.test/image.png'],
+      options: { ...DEFAULT_OPTIONS, imagePolicy: 'zip-offline' },
+    });
+    expect(result).toEqual({ exportedFiles: 1, zipUsed: true, downloadedImages: 0, failedImages: 1 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ credentials: 'omit' }));
+    expect(mocked.download).toHaveBeenCalledOnce();
+  });
+  it('escapes XML-style source attributes without changing Markdown content', () => {
+    const value = formatForAiClipboard('a & b < c', 'https://example.test/?a=1&b="<x>"', true);
+    expect(value).toContain('a=1&amp;b=&quot;&lt;x&gt;&quot;');
+    expect(value).toContain('a & b < c');
   });
 });
