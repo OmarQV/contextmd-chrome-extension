@@ -92,6 +92,7 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [addedToBasket, setAddedToBasket] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const requestRef = useRef(0);
   const windowIdRef = useRef<number | undefined>(undefined);
 
   const optionsRef = useRef(options);
@@ -106,12 +107,18 @@ export default function App() {
   }, []);
 
   const runExtraction = useCallback(async (overrideOpts?: ExtractionOptions) => {
+    const request = ++requestRef.current;
+    const isCurrent = () => request === requestRef.current;
     const currentOpts = overrideOpts ?? optionsRef.current;
     setLoading(true);
     setError(null);
+    setDoc(null);
+    setMarkdown('');
 
     try {
-      const tab = await getActiveTab();
+      const tab = await getActiveTab(windowIdRef.current);
+      if (!isCurrent()) return;
+      if (tab?.windowId !== undefined) windowIdRef.current = tab.windowId;
       if (!tab?.id || !tab.url) {
         setError('No se detectó una pestaña web activa.');
         setLoading(false);
