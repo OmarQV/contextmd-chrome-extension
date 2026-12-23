@@ -92,6 +92,11 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [addedToBasket, setAddedToBasket] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [basketError, setBasketError] = useState<string | null>(null);
+  const [basketLoaded, setBasketLoaded] = useState(false);
+  const [savingBasket, setSavingBasket] = useState(false);
+  const basketRef = useRef<BasketItem[]>([]);
+  const basketSavingRef = useRef(false);
   const requestRef = useRef(0);
   const pickerTabRef = useRef<number | null>(null);
   const windowIdRef = useRef<number | undefined>(undefined);
@@ -100,11 +105,22 @@ export default function App() {
   optionsRef.current = options;
 
   useEffect(() => {
-    Promise.all([loadOptions(), loadBasket()]).then(([savedOpts, savedBasket]) => {
+    let cancelled = false;
+    loadOptions().then((savedOpts) => {
+      if (cancelled) return;
+      optionsRef.current = savedOpts;
       setOptions(savedOpts);
-      setBasket(savedBasket);
       setOptionsLoaded(true);
     });
+    loadBasket().then((savedBasket) => {
+      if (cancelled) return;
+      basketRef.current = savedBasket;
+      setBasket(savedBasket);
+      setBasketLoaded(true);
+    }).catch(() => {
+      if (!cancelled) setBasketError('No se pudo cargar la sesión. Reabre el panel para volver a intentarlo; no se sobrescribirá.');
+    });
+    return () => { cancelled = true; };
   }, []);
 
   const runExtraction = useCallback(async (overrideOpts?: ExtractionOptions) => {
