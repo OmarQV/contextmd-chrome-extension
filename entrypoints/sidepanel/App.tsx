@@ -55,9 +55,9 @@ function isLikelyPdfUrl(url: string): boolean {
   }
 }
 
-async function getActiveTab(): Promise<Browser.tabs.Tab | null> {
+async function getActiveTab(windowId?: number): Promise<Browser.tabs.Tab | null> {
   if (typeof browser === 'undefined' || !browser.tabs?.query) return null;
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  const [tab] = await browser.tabs.query(windowId === undefined ? { active: true, currentWindow: true } : { active: true, windowId });
   return tab ?? null;
 }
 
@@ -92,6 +92,7 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [addedToBasket, setAddedToBasket] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const windowIdRef = useRef<number | undefined>(undefined);
 
   const optionsRef = useRef(options);
   optionsRef.current = options;
@@ -215,7 +216,8 @@ export default function App() {
 
     browser.runtime.onMessage.addListener(onMessage);
 
-    const onTabActivated = () => {
+    const onTabActivated = (info: Browser.tabs.OnActivatedInfo) => {
+      if (windowIdRef.current !== undefined && info.windowId !== windowIdRef.current) return;
       setPickerActive(false);
       if (optionsRef.current.disabledAdapterId) {
         const next = { ...optionsRef.current, disabledAdapterId: null };
@@ -232,7 +234,7 @@ export default function App() {
       changeInfo: Browser.tabs.OnUpdatedInfo,
       tab: Browser.tabs.Tab
     ) => {
-      if (tab.active && changeInfo.status === 'complete') {
+      if (tab.active && (windowIdRef.current === undefined || tab.windowId === windowIdRef.current) && changeInfo.status === 'complete') {
         runExtraction();
       }
     };
