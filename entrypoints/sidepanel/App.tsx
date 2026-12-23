@@ -92,6 +92,7 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [addedToBasket, setAddedToBasket] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [basketError, setBasketError] = useState<string | null>(null);
   const [basketLoaded, setBasketLoaded] = useState(false);
   const [savingBasket, setSavingBasket] = useState(false);
@@ -127,90 +128,69 @@ export default function App() {
     const request = ++requestRef.current;
     const isCurrent = () => request === requestRef.current;
     const currentOpts = overrideOpts ?? optionsRef.current;
+    const previousPicker = pickerTabRef.current;
+    pickerTabRef.current = null;
+    setPickerActive(false);
     setLoading(true);
     setError(null);
+    setActionNotice(null);
     setDoc(null);
     setMarkdown('');
 
     try {
+      if (previousPicker !== null && currentOpts.mode !== 'selection') {
+        await browser.tabs.sendMessage(previousPicker, { type: 'CTXMD_STOP_PICKER' }).catch(() => {});
+      }
       const tab = await getActiveTab(windowIdRef.current);
       if (!isCurrent()) return;
       if (tab?.windowId !== undefined) windowIdRef.current = tab.windowId;
-      if (!tab?.id || !tab.url) {
-        setError('No se detectó una pestaña web activa.');
-        setLoading(false);
-        return;
-      }
-
+      if (!tab?.id || !tab.url) throw new Error('Activa ContextMD desde su icono en esta pestaña para conceder acceso.');
       if (isRestrictedChromeUrl(tab.url)) {
-        setError(
-          'Chrome protege páginas internas (chrome://, Chrome Web Store, etc.). Navega a cualquier sitio web o PDF para extraer.'
-        );
-        setDoc(null);
-        setMarkdown('');
-        setLoading(false);
-        return;
+        throw new Error('Chrome protege páginas internas. Navega a un sitio web o carga un PDF local.');
+      }
+      if (previousPicker !== null && previousPicker !== tab.id && currentOpts.mode === 'selection') {
+        await browser.tabs.sendMessage(previousPicker, { type: 'CTXMD_STOP_PICKER' }).catch(() => {});
+        if (!isCurrent()) return;
       }
 
+      let extracted: ExtractedDocument;
       if (isLikelyPdfUrl(tab.url)) {
-        setPickerActive(false);
-        const pdfDoc = await extractPdfFromUrl(
-          tab.url,
-          tab.title || 'Documento PDF',
-          currentOpts
-        );
-        setDoc(pdfDoc);
-        setMarkdown(pdfDoc.markdown);
-        setLoading(false);
-        return;
-      }
-
-      await ensureContentScriptInjected(tab.id);
-
-      if (currentOpts.mode === 'selection') {
-        await browser.tabs.sendMessage(tab.id, {
-          type: 'CTXMD_START_PICKER',
-          options: currentOpts,
-        } satisfies ContentMessage);
-        setPickerActive(true);
-        setLoading(false);
-        return;
-      }
-
-      setPickerActive(false);
-      const response = (await browser.tabs.sendMessage(tab.id, {
-        type: 'CTXMD_EXTRACT',
-        options: currentOpts,
-      } satisfies ContentMessage)) as {
-        ok: boolean;
-        document?: ExtractedDocument;
-        error?: string;
-      };
-
-      if (!response?.ok || !response.document) {
-        throw new Error(response?.error || 'La pestaña no respondió a la extracción.');
-      }
-
-      if (response.document.isPdf) {
-        const pdfDoc = await extractPdfFromUrl(
-          response.document.url,
-          response.document.title,
-          currentOpts
-        );
-        setDoc(pdfDoc);
-        setMarkdown(pdfDoc.markdown);
+        extracted = await extractPdfFromUrl(tab.url, tab.title || 'Documento PDF', currentOpts);
       } else {
-        setDoc(response.document);
-        setMarkdown(response.document.markdown);
+        await ensureContentScriptInjected(tab.id);
+        if (!isCurrent()) return;
+        if (currentOpts.mode === 'selection') {
+          pickerTabRef.current = tab.id;
+          const response = await browser.tabs.sendMessage(tab.id, {
+            type: 'CTXMD_START_PICKER', options: currentOpts,
+          } satisfies ContentMessage);
+          if (!isCurrent()) return;
+          if (!response?.ok) throw new Error('No se pudo activar el selector visual.');
+          setPickerActive(true);
+          return;
+        }
+        const response = (await browser.tabs.sendMessage(tab.id, {
+          type: 'CTXMD_EXTRACT', options: currentOpts,
+        } satisfies ContentMessage)) as { ok: boolean; document?: ExtractedDocument; error?: string };
+        if (!isCurrent()) return;
+        if (!response?.ok || !response.document) throw new Error(response?.error || 'La pestaña no respondió a la extracción.');
+        extracted = response.document.isPdf
+          ? await extractPdfFromUrl(response.document.url, response.document.title, currentOpts)
+          : response.document;
       }
+      if (!isCurrent()) return;
+      setDoc(extracted);
+      setMarkdown(extracted.markdown);
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'No se pudo conectar con la página. Recarga la pestaña e inténtalo de nuevo.';
-      setError(msg);
+      if (!isCurrent()) return;
+      pickerTabRef.current = null;
+      setPickerActive(false);
+      const msg = err instanceof Error ? err.message : 'Error de extracción.';
+      setError(/permission|access|host|Cannot access/i.test(msg)
+        ? 'No hay permiso para esta pestaña. Haz clic en el icono de ContextMD y vuelve a extraer.'
+        : msg);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
@@ -251,8 +231,9 @@ export default function App() {
       setPickerActive(false);
       if (optionsRef.current.disabledAdapterId) {
         const next = { ...optionsRef.current, disabledAdapterId: null };
+        optionsRef.current = next;
         setOptions(next);
-        saveOptions(next);
+        void saveOptions(next).catch(() => setActionNotice('No se pudieron guardar las preferencias. Se aplican solo en esta sesión.'));
         runExtraction(next);
       } else {
         runExtraction();
@@ -281,14 +262,11 @@ export default function App() {
 
   const updateOptions = useCallback(
     (patch: Partial<ExtractionOptions>, triggerExtract = true) => {
-      setOptions((prev) => {
-        const next = { ...prev, ...patch };
-        saveOptions(next);
-        if (triggerExtract) {
-          runExtraction(next);
-        }
-        return next;
-      });
+      const next = { ...optionsRef.current, ...patch };
+      optionsRef.current = next;
+      setOptions(next);
+      void saveOptions(next).catch(() => setActionNotice('No se pudieron guardar las preferencias. Se aplican solo en esta sesión.'));
+      if (triggerExtract) void runExtraction(next);
     },
     [runExtraction]
   );
@@ -302,6 +280,13 @@ export default function App() {
   };
 
   const handleDropPdfFile = async (file: File) => {
+    const request = ++requestRef.current;
+    const previousPicker = pickerTabRef.current;
+    pickerTabRef.current = null;
+    setPickerActive(false);
+    if (previousPicker !== null) void browser.tabs.sendMessage(previousPicker, { type: 'CTXMD_STOP_PICKER' }).catch(() => {});
+    setDoc(null);
+    setMarkdown('');
     setLoading(true);
     setError(null);
     try {
@@ -312,12 +297,13 @@ export default function App() {
         file.name.replace(/\.pdf$/i, ''),
         optionsRef.current
       );
+      if (request !== requestRef.current) return;
       setDoc(extracted);
       setMarkdown(extracted.markdown);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error leyendo el PDF local.');
+      if (request === requestRef.current) setError(err instanceof Error ? err.message : 'Error leyendo el PDF local.');
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   };
 
@@ -370,71 +356,81 @@ export default function App() {
   const handleCopy = async () => {
     if (!markdown.trim()) return;
     const text = formatForAiClipboard(markdown, doc?.url || '', options.wrapXmlForAi);
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setActionNotice('No se pudo copiar. Copia el texto desde la vista Raw.');
+    }
   };
 
-  const handleAddToBasket = () => {
+  // Write before acknowledging success. Serialize mutations to avoid lost updates.
+  const persistBasket = async (mutate: (items: BasketItem[]) => BasketItem[]) => {
+    if (!basketLoaded || basketSavingRef.current) return false;
+    basketSavingRef.current = true;
+    setSavingBasket(true);
+    setBasketError(null);
+    try {
+      const next = mutate(basketRef.current);
+      await saveBasket(next);
+      basketRef.current = next;
+      setBasket(next);
+      return true;
+    } catch {
+      setBasketError('No se pudo guardar la sesión (espacio o permisos). Tus datos anteriores se conservan; exporta o elimina fuentes antes de reintentar.');
+      return false;
+    } finally {
+      basketSavingRef.current = false;
+      setSavingBasket(false);
+    }
+  };
+
+  const handleAddToBasket = async () => {
     if (!markdown.trim() || !doc) return;
     const item: BasketItem = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      title: doc.title,
-      url: doc.url,
-      siteName: doc.siteName,
-      capturedAt: new Date().toISOString(),
-      markdown,
-      wordCount,
-      estimatedTokens,
-      adapterName: doc.adapterName,
-      modeUsed: doc.modeUsed,
+      id: crypto.randomUUID(),
+      title: doc.title, url: doc.url, siteName: doc.siteName,
+      capturedAt: doc.capturedAt, markdown, wordCount, estimatedTokens,
+      adapterName: doc.adapterName, modeUsed: doc.modeUsed,
     };
-    setBasket((prev) => {
-      const next = [...prev, item];
-      saveBasket(next);
-      return next;
-    });
-    setAddedToBasket(true);
-    setTimeout(() => setAddedToBasket(false), 1500);
+    if (await persistBasket((prev) => [...prev, item])) {
+      setAddedToBasket(true);
+      setTimeout(() => setAddedToBasket(false), 1500);
+    }
   };
 
   const handleMoveBasket = (index: number, direction: -1 | 1) => {
-    setBasket((prev) => {
+    void persistBasket((prev) => {
       const target = index + direction;
       if (target < 0 || target >= prev.length) return prev;
       const copy = [...prev];
       const [moved] = copy.splice(index, 1);
       if (!moved) return prev;
       copy.splice(target, 0, moved);
-      saveBasket(copy);
       return copy;
     });
   };
-
   const handleRemoveBasket = (id: string) => {
-    setBasket((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      saveBasket(next);
-      return next;
-    });
+    void persistBasket((prev) => prev.filter((item) => item.id !== id));
   };
-
-  const handleClearBasket = () => {
-    setBasket([]);
-    saveBasket([]);
-  };
+  const handleClearBasket = () => { void persistBasket(() => []); };
 
   const handleDownload = async (asIndividualFiles = false) => {
     if (!markdown.trim()) return;
     setExporting(true);
     try {
-      await exportMarkdownDocument({
+      setActionNotice(null);
+      const result = await exportMarkdownDocument({
         markdown,
         meta: filenameMeta,
         imageUrls: doc?.imageUrls || [],
         options,
         asIndividualFiles,
       });
+      setActionNotice(result.failedImages ? `Descarga iniciada. ${result.failedImages} imagen(es) no disponibles; conservan sus URL originales.` : 'Descarga iniciada en Chrome.');
+    } catch {
+      setActionNotice('No se pudo iniciar la descarga completa. Consulta las descargas de Chrome y vuelve a intentarlo.');
     } finally {
       setExporting(false);
     }
@@ -549,11 +545,13 @@ export default function App() {
           />
         )}
         {activeTab === 'raw' && (
-          <RawEditorPane markdown={markdown} chunks={chunks} onChange={setMarkdown} />
+          <RawEditorPane markdown={markdown} chunks={chunks} tokenLimit={options.chunkLimitTokens} onChange={setMarkdown} />
         )}
         {activeTab === 'basket' && (
           <BasketPane
             items={basket}
+            saving={savingBasket}
+            onNotice={setActionNotice}
             onMove={handleMoveBasket}
             onRemove={handleRemoveBasket}
             onClear={handleClearBasket}
@@ -561,9 +559,16 @@ export default function App() {
         )}
       </main>
 
+      {(basketError || actionNotice) && (
+        <div role="status" className="border-t border-[#d4af37]/30 bg-[#121c13] px-3 py-2 text-[11px] text-[#f5d36c]">
+          {basketError && <p>{basketError}</p>}
+          {actionNotice && <button type="button" className="text-left" onClick={() => setActionNotice(null)} title="Cerrar aviso">{actionNotice}</button>}
+        </div>
+      )}
       {/* Slim Bottom Essential Bar */}
       <BottomActionBar
-        hasContent={Boolean(markdown.trim())}
+        hasContent={!loading && Boolean(markdown.trim())}
+        basketDisabled={!basketLoaded || savingBasket}
         smartFilename={smartFilename}
         wrapXmlForAi={options.wrapXmlForAi}
         copied={copied}
