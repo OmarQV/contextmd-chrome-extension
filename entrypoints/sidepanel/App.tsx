@@ -93,6 +93,7 @@ export default function App() {
   const [addedToBasket, setAddedToBasket] = useState(false);
   const [exporting, setExporting] = useState(false);
   const requestRef = useRef(0);
+  const pickerTabRef = useRef<number | null>(null);
   const windowIdRef = useRef<number | undefined>(undefined);
 
   const optionsRef = useRef(options);
@@ -206,17 +207,23 @@ export default function App() {
   useEffect(() => {
     if (typeof browser === 'undefined' || !browser.runtime?.onMessage) return;
 
-    const onMessage = (message: PickerEventMessage) => {
-      if (!message || typeof message !== 'object') return;
+    const onMessage = (message: PickerEventMessage, sender: Browser.runtime.MessageSender) => {
+      if (!message || typeof message !== 'object' || pickerTabRef.current === null || sender.tab?.id !== pickerTabRef.current) return;
       if (message.type === 'CTXMD_PICKER_UPDATED') {
         if (message.document) {
           setDoc(message.document);
           setMarkdown(message.document.markdown);
           setError(null);
         } else {
+          setDoc(null);
           setMarkdown('');
         }
+        if (message.finished) {
+          pickerTabRef.current = null;
+          setPickerActive(false);
+        }
       } else if (message.type === 'CTXMD_PICKER_CANCELLED') {
+        pickerTabRef.current = null;
         setPickerActive(false);
       }
     };
