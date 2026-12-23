@@ -34,7 +34,7 @@ Extrae el contenido limpio y estructurado de cualquier página web (artículos, 
 - **GitHub**: READMEs limpios, archivos de código sin números de línea ni botones `Copy`/`Raw`/`Blame` (con lenguaje detectado por extensión), e Issues/PRs con estado, etiquetas y comentarios estructurados.
 - **Documentación Técnica** *(Docusaurus, Mintlify, GitBook, Nextra, VitePress, Starlight)*: captura todas las pestañas de código (`npm`, `pnpm`, `Python`, `TypeScript`), limpia botones "Copy code" y convierte admonitions/callouts en blockquotes limpios.
 - **Notion**: extrae propiedades superiores al YAML Frontmatter, expande toggles, convierte tareas en `- [ ]` / `- [x]`, tablas, código y callouts.
-- **Académico / PDF** *(arXiv, Google Scholar, papers con `citation_*`, PDFs)*: preserva fórmulas LaTeX/MathML (`$...$` / `$$...$$`), metadatos académicos (`doi`, `arxiv_id`, `authors`) y procesa PDFs 100% localmente usando `pdfjs-dist` empaquetado sin CDNs.
+- **Académico / PDF** *(arXiv, Google Scholar, papers con `citation_*`, PDFs)*: preserva fórmulas LaTeX/MathML (`$...$` / `$$...$$`), metadatos académicos (`doi`, `arxiv_id`, `authors`) y procesa el texto de PDFs localmente usando `pdfjs-dist` empaquetado sin CDNs. No incluye OCR ni garantiza reconstrucción de tablas/columnas complejas; marca explícitamente páginas sin texto extraíble.
 - **Foros e Hilos** *(Stack Overflow, Reddit, X/Twitter)*: pregunta → respuesta aceptada → top respuestas o jerarquía limpia de comentarios.
 
 ### 2. Motor Híbrido de 3 Modos
@@ -49,7 +49,7 @@ Extrae el contenido limpio y estructurado de cualquier página web (artículos, 
 - **Presets de 1 clic**: *Investigación / Tesis*, *Desarrollo / Docs* y *Comercial / Pricing*.
 - **Imágenes**: `URL absoluta + Alt`, `Solo [Imagen: alt]`, `Omitir`, o **Exportar `.zip` offline** descargando imágenes a `/assets/` con rutas relativas reescritas.
 - **Links**: `Inline limpios` (elimina `utm_*`, `fbclid`, `gclid`), `Referencias al pie [1]` o `Solo texto`.
-- **Smart Chunking**: divide automáticamente por presupuesto de tokens (`8K`, `16K`, `32K`) sin cortar nunca tablas GFM ni bloques de código ```` ``` ````, con encabezados de continuidad.
+- **Smart Chunking**: divide automáticamente por presupuesto de tokens (`8K`, `16K`, `32K`) por objetivo aproximado, preservando tablas GFM, listas, citas, YAML, fórmulas de bloque y bloques de código ```` ``` ````, con encabezados de continuidad. Los bloques indivisibles pueden exceder el objetivo; la vista Raw lo indica. El recuento se estima a partir de caracteres, no es un tokenizador específico de un modelo.
 - **Sesión Multi-Página (Context Basket)**: acumula múltiples pestañas en `chrome.storage.local` y expórtalas en un único archivo consolidado con Tabla de Contenidos.
 - **Copiar listo para IA**: copia en 1 clic con opción de envolver en `<context_document source="...">...</context_document>`.
 
@@ -57,7 +57,7 @@ Extrae el contenido limpio y estructurado de cualquier página web (artículos, 
 
 ## Seguridad y Privacidad (Manifest V3)
 - **Permisos mínimos estrictos**: `activeTab`, `scripting`, `sidePanel`, `storage`, `downloads` (sin `<all_urls>` invasivo).
-- **100% local**: cero servidores externos, cero código remoto; el worker de `pdfjs-dist` (`pdf.worker.min.mjs`) se empaqueta localmente dentro de la extensión.
+- **Procesamiento local, sin servidor propio ni código remoto**: la vista previa puede cargar imágenes remotas y el ZIP offline realiza solicitudes de imagen sin credenciales. Algunas imágenes no permiten descarga; en ese caso se mantienen sus URL y se muestra un aviso. Para PDFs por URL se realiza una solicitud al origen, y el worker de `pdfjs-dist` (`pdf.worker.min.mjs`) se empaqueta localmente dentro de la extensión.
 
 ---
 
@@ -65,7 +65,7 @@ Extrae el contenido limpio y estructurado de cualquier página web (artículos, 
 ```bash
 npm run dev        # Desarrollo en vivo con WXT
 npm run typecheck  # Verificación estricta de TypeScript
-npm run test       # Suite de pruebas automatizadas (Vitest + jsdom)
+npm test           # Suite de pruebas automatizadas (Vitest + jsdom)
 npm run build      # Compilación de producción -> .output/chrome-mv3/
 npm run zip        # Empaquetado .zip listo para distribución
 ```
