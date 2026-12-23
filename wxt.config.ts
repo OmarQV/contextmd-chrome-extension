@@ -13,7 +13,7 @@ export default defineConfig({
     name: 'ContextMD — Web to Markdown para IA',
     description:
       'Extrae contenido limpio de cualquier página web en Markdown estructurado con previsualización en vivo, adaptadores especializados y Smart Chunking.',
-    version: '1.0.0',
+    version: '1.0.1',
     permissions: ['activeTab', 'scripting', 'sidePanel', 'storage', 'downloads'],
     action: {
       default_title: 'Abrir ContextMD (Alt+Shift+M)',

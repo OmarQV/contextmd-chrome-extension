@@ -1,6 +1,6 @@
 {
   "name": "context-md-extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "ContextMD — Web to Markdown para IA (Chrome Manifest V3, WXT + React + TypeScript)",
   "type": "module",
@@ -8,8 +8,8 @@
     "dev": "node scripts/copy-pdf-worker.mjs && wxt",
     "build": "node scripts/copy-pdf-worker.mjs && wxt build",
     "zip": "node scripts/copy-pdf-worker.mjs && wxt zip",
-    "postinstall": "wxt prepare || exit 0",
-    "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/copy-pdf-worker.mjs && wxt prepare",
+    "typecheck": "node scripts/copy-pdf-worker.mjs && wxt prepare && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
